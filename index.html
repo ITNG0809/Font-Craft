@@ -419,41 +419,6 @@ document.getElementById('fileZip').addEventListener('change', async (e) => {
         }
         e.target.value = "";
     });
-
-                if (data.costumes) extractCostumes(data.costumes);
-                if (data.targets) data.targets.forEach(t => { if (t.costumes) extractCostumes(t.costumes); });
-
-                // Scratchのリストに沿って、重複していてもすべて読み込む
-                for (const c of costumesToLoad) {
-                    const fileData = zip.file(c.filename);
-                    if (fileData) {
-                        const blob = await fileData.async('blob');
-                        await processImageFile(c.name, blob, c.filename, { cx: c.cx, cy: c.cy });
-                    } else {
-                        addLog(`ファイルが見つかりません: ${c.name}`, "err");
-                    }
-                }
-            } else {
-                // 普通のZIPファイルの場合
-                for (const [filename, fileData] of Object.entries(zip.files)) {
-                    if (!fileData.dir && filename.match(/\.(png|svg)$/i)) {
-                        let charName = cleanFilenameToChar(filename);
-                        const blob = await fileData.async('blob');
-                        await processImageFile(charName, blob, filename, null);
-                    }
-                }
-            }
-            renderGlyphs();
-            addLog(`読込完了`);
-            document.getElementById('status').innerText = "完了";
-        } catch (err) {
-            console.error(err);
-            addLog(`読込エラー: ${err.message}`, "err");
-            document.getElementById('status').innerText = "エラー";
-        }
-        e.target.value = "";
-    });
-
     document.getElementById('fileImage').addEventListener('change', async (e) => {
         const files = e.target.files;
         if (!files.length) return;
