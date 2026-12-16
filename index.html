@@ -355,14 +355,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    document.getElementById('fileZip').addEventListener('change', async (e) => {
+document.getElementById('fileZip').addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
         
         addLog(`ファイル "${file.name}" の読込開始...`);
         document.getElementById('status').innerText = "展開中...";
         
-try {
+        try {
             const zip = await JSZip.loadAsync(file);
             const jsonFile = zip.file("sprite.json") || zip.file("project.json");
             const isScratch = !!jsonFile;
@@ -389,7 +389,6 @@ try {
                 for (const c of costumesToLoad) {
                     const fileData = zip.file(c.filename);
                     if (fileData) {
-                        // 【修正】BlobにMIMEタイプを明示的に付与（SVG対応）
                         const uint8 = await fileData.async('uint8array');
                         const mime = c.filename.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : 'image/png';
                         const blob = new Blob([uint8], { type: mime });
@@ -403,7 +402,6 @@ try {
                 for (const [filename, fileData] of Object.entries(zip.files)) {
                     if (!fileData.dir && filename.match(/\.(png|svg)$/i)) {
                         let charName = cleanFilenameToChar(filename);
-                        // 【修正】BlobにMIMEタイプを明示的に付与（SVG対応）
                         const uint8 = await fileData.async('uint8array');
                         const mime = filename.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : 'image/png';
                         const blob = new Blob([uint8], { type: mime });
@@ -419,7 +417,8 @@ try {
             addLog(`読込エラー: ${err.message}`, "err");
             document.getElementById('status').innerText = "エラー";
         }
-                };
+        e.target.value = "";
+    });
 
                 if (data.costumes) extractCostumes(data.costumes);
                 if (data.targets) data.targets.forEach(t => { if (t.costumes) extractCostumes(t.costumes); });
