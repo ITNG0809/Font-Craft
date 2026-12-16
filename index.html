@@ -216,10 +216,21 @@ const processImageFile = async (charNameInput, blob, originalFilename, scratchIn
         defaultVAlign = "bottom";
     }
 
-    const url = URL.createObjectURL(blob);
+ const url = URL.createObjectURL(blob);
     const img = new Image();
     img.src = url;
-    await new Promise(r => img.onload = r);
+    
+    // 読み込み完了かエラーかを判定（エラー時にフリーズさせない）
+    await new Promise((resolve) => {
+        img.onload = resolve;
+        img.onerror = () => {
+            addLog(`画像「${charName}」の読み込みに失敗しました`, "err");
+            resolve(); // フリーズを防ぐ
+        };
+    });
+
+    // 読み込みに失敗して幅が0の場合は処理を中断
+    if (img.width === 0 || img.height === 0) return;
 
     glyphs.push({
         id: Date.now() + Math.random().toString(16),
@@ -351,7 +362,7 @@ document.addEventListener('DOMContentLoaded', () => {
         addLog(`ファイル "${file.name}" の読込開始...`);
         document.getElementById('status').innerText = "展開中...";
         
-        try {
+try {
             const zip = await JSZip.loadAsync(file);
             const jsonFile = zip.file("sprite.json") || zip.file("project.json");
             const isScratch = !!jsonFile;
@@ -360,7 +371,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const jsonTxt = await jsonFile.async("text");
                 const data = JSON.parse(jsonTxt);
                 
-                // 【超重要修正】画像ファイルベースではなく、コスチュームリストベースで読み込む
                 let costumesToLoad = [];
                 const extractCostumes = (costumes) => {
                     costumes.forEach(c => {
@@ -371,6 +381,44 @@ document.addEventListener('DOMContentLoaded', () => {
                             cy: c.rotationCenterY
                         });
                     });
+                };
+
+                if (data.costumes) extractCostumes(data.costumes);
+                if (data.targets) data.targets.forEach(t => { if (t.costumes) extractCostumes(t.costumes); });
+
+                for (const c of costumesToLoad) {
+                    const fileData = zip.file(c.filename);
+                    if (fileData) {
+                        // 【修正】BlobにMIMEタイプを明示的に付与（SVG対応）
+                        const uint8 = await fileData.async('uint8array');
+                        const mime = c.filename.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+                        const blob = new Blob([uint8], { type: mime });
+                        await processImageFile(c.name, blob, c.filename, { cx: c.cx, cy: c.cy });
+                    } else {
+                        addLog(`ファイルが見つかりません: ${c.name}`, "err");
+                    }
+                }
+            } else {
+                // 普通のZIPファイルの場合
+                for (const [filename, fileData] of Object.entries(zip.files)) {
+                    if (!fileData.dir && filename.match(/\.(png|svg)$/i)) {
+                        let charName = cleanFilenameToChar(filename);
+                        // 【修正】BlobにMIMEタイプを明示的に付与（SVG対応）
+                        const uint8 = await fileData.async('uint8array');
+                        const mime = filename.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+                        const blob = new Blob([uint8], { type: mime });
+                        await processImageFile(charName, blob, filename, null);
+                    }
+                }
+            }
+            renderGlyphs();
+            addLog(`読込完了`);
+            document.getElementById('status').innerText = "完了";
+        } catch (err) {
+            console.error(err);
+            addLog(`読込エラー: ${err.message}`, "err");
+            document.getElementById('status').innerText = "エラー";
+        }
                 };
 
                 if (data.costumes) extractCostumes(data.costumes);
